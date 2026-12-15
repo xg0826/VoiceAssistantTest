@@ -26,7 +26,7 @@ jobs:
 
       - name: Install Android packages
         run: |
-          sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -41,24 +41,29 @@ jobs:
           ZIP_FILE=$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: Source ZIP not found"
+            echo "ERROR: ZIP file not found"
             exit 1
           fi
+
+          echo "Using ZIP: $ZIP_FILE"
 
           mkdir -p _source
           unzip -q "$ZIP_FILE" -d _source
 
-          SETTINGS_FILE=$(find _source -type f -name settings.gradle -print -quit)
+          echo "Files extracted:"
+          find _source -maxdepth 4 -type f | head -100
+
+          SETTINGS_FILE=$(find _source -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
 
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERROR: settings.gradle not found"
+            echo "ERROR: settings.gradle or settings.gradle.kts not found"
+            echo "Please check the ZIP archive structure."
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$SETTINGS_FILE")
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
           echo "Android project: $PROJECT_DIR"
 
       - name: Build APK
