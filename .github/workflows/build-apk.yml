@@ -22,7 +22,9 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -33,16 +35,20 @@ jobs:
         run: |
           ZIP_FILE="$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)"
           if [ -z "$ZIP_FILE" ]; then
-            echo "没有找到源码 ZIP 文件"
+            echo "Source ZIP not found"
             exit 1
           fi
+
           mkdir -p _source
           unzip -q "$ZIP_FILE" -d _source
-          PROJECT_DIR="$(find _source -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' | head -n 1)"
+
+          PROJECT_DIR="$(find _source -type f -name settings.gradle -printf '%h\n' | head -n 1)"
+
           if [ -z "$PROJECT_DIR" ]; then
-            echo "没有找到 Android 工程"
+            echo "Android project not found"
             exit 1
           fi
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Build APK
