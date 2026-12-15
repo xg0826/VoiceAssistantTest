@@ -12,51 +12,73 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
-      - name: Set up Gradle
+      - name: Install Android packages
+        run: |
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.2'
 
-      - name: Extract source ZIP
+      - name: Extract Android project
+        shell: bash
         run: |
-          ZIP_FILE="$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)"
+          set -e
+
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)
+
           if [ -z "$ZIP_FILE" ]; then
-            echo "Source ZIP not found"
+            echo "ERROR: Source ZIP not found"
             exit 1
           fi
 
           mkdir -p _source
           unzip -q "$ZIP_FILE" -d _source
 
-          PROJECT_DIR="$(find _source -type f -name settings.gradle -printf '%h\n' | head -n 1)"
+          SETTINGS_FILE=$(find _source -type f -name settings.gradle -print -quit)
 
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "Android project not found"
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: settings.gradle not found"
             exit 1
           fi
 
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+          echo "Android project: $PROJECT_DIR"
+
       - name: Build APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
+        run: |
+          gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+
+      - name: Collect APK
+        run: |
+          set -e
+          mkdir -p output
+
+          find "$PROJECT_DIR/app/build/outputs/apk/debug" \
+            -maxdepth 1 -type f -name '*.apk' \
+            -exec cp {} output/ \;
+
+          ls -lh output/
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: VoiceAssistantTest-APK
-          path: _source/**/app/build/outputs/apk/debug/*.apk
+          path: output/*.apk
           if-no-files-found: error
